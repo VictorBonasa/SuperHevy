@@ -7,7 +7,16 @@ android {
         applicationId 'com.superhevy.app'
         minSdk 23
         targetSdk 35
-        versionCode 6
-        versionName '2.3.1'
+        versionCode 7
+        versionName '2.4.0'
+        buildConfigField 'String', 'OIDC_ISSUER', '"https://auth.example.com/realms/superhevy"'
+        buildConfigField 'String', 'SYNC_API_BASE_URL', '"https://api.example.com"'
     }
+    buildFeatures { buildConfig true }
+}
+
+dependencies {
+    implementation 'net.openid:appauth:0.11.1'
+    implementation 'androidx.security:security-crypto:1.1.0-alpha06'
+    implementation 'androidx.work:work-runtime:2.10.1'
 }
