@@ -17,7 +17,8 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: ${OAUTH_ISSUER_URI:http://localhost:9000}
+          issuer-uri: ${OAUTH_ISSUER_URI:http://localhost:8180/realms/superhevy}
+          jwk-set-uri: ${OAUTH_JWK_SET_URI:http://keycloak:8080/realms/superhevy/protocol/openid-connect/certs}
   ai:
     mcp:
       server:
