@@ -28,7 +28,8 @@
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "com.superhevy.app:/oauth2redirect"
       },
-      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "email"]
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "email"],
+      "optionalClientScopes": ["superhevy-api"]
     }
   ],
   "clientScopes": [
