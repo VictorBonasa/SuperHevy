@@ -6,20 +6,23 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Versioned, provider-neutral data contract for the future EntrenaLibre MCP connector.
- * This class does not contact OpenAI, Anthropic, or any model provider.
+ * Versioned, provider-neutral export contract for the SuperHevy connector.
+ * This class exports local training data only; it does not contact model providers.
  */
 public final class ConnectorData {
+    private static final String SCHEMA = "com.superhevy.training.v1";
+
     private ConnectorData() {}
 
     public static JSONObject exportSnapshot(Db db) throws Exception {
         SQLiteDatabase sql = db.getReadableDatabase();
         JSONObject root = new JSONObject();
-        root.put("schema", "com.entrenalibre.training.v1");
+        root.put("schema", SCHEMA);
         root.put("exported_at", System.currentTimeMillis());
 
         JSONArray exercises = new JSONArray();
-        try (Cursor c = sql.rawQuery("SELECT name,muscle FROM custom_exercises ORDER BY name", null)) {
+        try (Cursor c = sql.rawQuery(
+                "SELECT name,muscle FROM custom_exercises ORDER BY name", null)) {
             while (c.moveToNext()) {
                 JSONObject item = new JSONObject();
                 item.put("name", c.getString(0));
@@ -63,9 +66,11 @@ public final class ConnectorData {
                 workout.put("name", c.getString(1));
                 workout.put("date_epoch_ms", c.getLong(2));
                 workout.put("duration_ms", c.getLong(3));
+
                 JSONArray sets = new JSONArray();
                 try (Cursor s = sql.rawQuery(
-                        "SELECT exercise,set_no,reps,weight FROM workout_sets WHERE workout_id=? ORDER BY exercise,set_no",
+                        "SELECT exercise,set_no,reps,weight,is_warmup,completed,rpe " +
+                        "FROM workout_sets WHERE workout_id=? ORDER BY exercise,set_no",
                         new String[]{String.valueOf(workoutId)})) {
                     while (s.moveToNext()) {
                         JSONObject set = new JSONObject();
@@ -73,6 +78,10 @@ public final class ConnectorData {
                         set.put("set_number", s.getInt(1));
                         set.put("reps", s.getInt(2));
                         set.put("weight_kg", s.getDouble(3));
+                        set.put("is_warmup", s.getInt(4) == 1);
+                        set.put("completed", s.getInt(5) == 1);
+                        if (s.isNull(6)) set.put("rpe", JSONObject.NULL);
+                        else set.put("rpe", s.getDouble(6));
                         sets.put(set);
                     }
                 }
@@ -82,10 +91,12 @@ public final class ConnectorData {
         }
         root.put("workouts", workouts);
 
+        // Only completed working sets count towards personal records.
         JSONArray records = new JSONArray();
         try (Cursor c = sql.rawQuery(
                 "SELECT exercise,MAX(weight),MAX(weight*(1.0+reps/30.0)),MAX(reps) " +
-                "FROM workout_sets GROUP BY exercise ORDER BY exercise", null)) {
+                "FROM workout_sets WHERE is_warmup=0 AND completed=1 " +
+                "GROUP BY exercise ORDER BY exercise", null)) {
             while (c.moveToNext()) {
                 JSONObject record = new JSONObject();
                 record.put("exercise", c.getString(0));
