@@ -26,6 +26,12 @@ public final class ConnectorSync {
             AuthState state = AuthState.jsonDeserialize(serialized);
             AuthorizationService auth = new AuthorizationService(context);
             state.performActionWithFreshTokens(auth, (accessToken, idToken, ex) -> {
+                try {
+                    EncryptedSharedPreferences.create(context, AuthActivity.PREFS, key,
+                        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+                        .edit().putString(AuthActivity.AUTH_STATE, state.jsonSerializeString()).apply();
+                } catch (Exception ignored) { }
                 if (ex != null || accessToken == null) {
                     auth.dispose(); callback.onResult(false, "Sesión caducada. Vuelve a iniciar sesión."); return;
                 }
