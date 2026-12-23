@@ -238,8 +238,20 @@ public class MainActivity extends Activity {
     private void showSettings(){
         base("Configuración",-1);LinearLayout appearance=vertical();appearance.addView(label("APARIENCIA"));LinearLayout row=horizontal();LinearLayout tx=vertical();tx.addView(text("Modo oscuro",15,true));tx.addView(mutedText("Interfaz azul y negro inspirada en apps de entrenamiento.",11));row.addView(tx,new LinearLayout.LayoutParams(0,-2,1));Switch darkSwitch=new Switch(this);darkSwitch.setButtonTintList(ColorStateList.valueOf(blue));darkSwitch.setTextColor(ink);darkSwitch.setChecked(dark());darkSwitch.setOnCheckedChangeListener((b,on)->{prefs.edit().putBoolean("dark_mode",on).apply();recreate();});row.addView(darkSwitch);appearance.addView(row);addCard(appearance);
         LinearLayout rest=vertical();rest.addView(label("ENTRENAMIENTO"));rest.addView(text("Temporizador de descanso",16,true));rest.addView(mutedText("Duración automática después de registrar cada serie.",12));space(rest,8);rest.addView(smallButton("Duración actual · "+prefs.getInt("rest_seconds",90)+" segundos  →",this::chooseRestDuration,true));addCard(rest);
-        LinearLayout data=vertical();data.addView(label("DATOS Y CONECTORES"));data.addView(text("Tus datos son tuyos",16,true));data.addView(mutedText("EntrenaLibre mantiene los registros localmente. El formato JSON versionado permite que un futuro servidor de sincronización y un conector MCP accedan a rutinas, ejercicios, entrenamientos, series y estadísticas con autorización independiente.",12));space(data,10);data.addView(smallButton("Exportar datos estructurados (JSON)",this::shareConnectorSnapshot,false));addCard(data);
-        LinearLayout privacy=vertical();privacy.addView(label("PRIVACIDAD"));privacy.addView(text("Sin cuentas de IA ni API keys",15,true));privacy.addView(mutedText("No hay llamadas a OpenAI o Anthropic dentro de la aplicación. La conexión con asistentes se realizará desde sus propios conectores mediante un servidor MCP remoto con autenticación y permisos.",12));addCard(privacy);
+        LinearLayout cloud=vertical();cloud.addView(label("CUENTA Y SINCRONIZACIÓN"));
+        cloud.addView(text("SuperHevy Sync",16,true));
+        cloud.addView(mutedText(ConnectorSync.isSignedIn(this)?"Cuenta conectada. Los entrenamientos siguen guardándose en el dispositivo.":"Conecta una cuenta para crear una copia remota. El modo offline no requiere iniciar sesión.",12));
+        space(cloud,8);
+        cloud.addView(smallButton(ConnectorSync.isSignedIn(this)?"Sincronizar ahora":"Conectar cuenta",()->{
+            if(ConnectorSync.isSignedIn(this)){
+                ConnectorSync.upload(this,db,(ok,msg)->runOnUiThread(()->Toast.makeText(this,msg,Toast.LENGTH_LONG).show()));
+                Toast.makeText(this,"Iniciando sincronización…",Toast.LENGTH_SHORT).show();
+            }else startActivity(new Intent(this,AuthActivity.class));
+        },true));
+        if(ConnectorSync.isSignedIn(this)){space(cloud,6);cloud.addView(smallButton("Desconectar cuenta",()->{ConnectorSync.signOut(this);showSettings();},false));}
+        addCard(cloud);
+        LinearLayout data=vertical();data.addView(label("DATOS Y CONECTORES"));data.addView(text("Tus datos son tuyos",16,true));data.addView(mutedText("SQLite es la base local. La sincronización manual envía una copia al servidor autenticado; no descarga ni sobrescribe datos del dispositivo.",12));space(data,10);data.addView(smallButton("Exportar datos estructurados (JSON)",this::shareConnectorSnapshot,false));addCard(data);
+        LinearLayout privacy=vertical();privacy.addView(label("PRIVACIDAD"));privacy.addView(text("Sin cuentas de IA ni API keys",15,true));privacy.addView(mutedText("No hay llamadas a OpenAI o Anthropic dentro de la aplicación. La app no envía datos a proveedores de IA. El acceso de asistentes se gestiona por separado mediante el servidor MCP.",12));addCard(privacy);
     }
 
     private void shareConnectorSnapshot(){try{String json=ConnectorData.exportSnapshot(db).toString(2);Intent intent=new Intent(Intent.ACTION_SEND);intent.setType("application/json");intent.putExtra(Intent.EXTRA_SUBJECT,"Copia de datos EntrenaLibre");intent.putExtra(Intent.EXTRA_TEXT,json);startActivity(Intent.createChooser(intent,"Exportar datos EntrenaLibre"));}catch(Exception e){Toast.makeText(this,"No se pudo exportar: "+e.getMessage(),Toast.LENGTH_LONG).show();}}

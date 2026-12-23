@@ -33,3 +33,17 @@ El APK de depuración se genera en `app/build/outputs/apk/debug/`. Requiere Andr
 
 ## Conector IA
 Android no contiene claves de OpenAI o Anthropic ni llamadas directas a sus API. El proyecto conserva el contrato de exportación de datos para un servidor MCP externo. La conexión remota y sincronización bidireccional siguen siendo trabajo independiente.
+
+
+## Android account and sync
+
+The Android app supports optional Keycloak login with AppAuth (Authorization Code + PKCE S256). SQLite remains usable without an account and remains the device-side source of truth. The first implementation provides an explicit upload from **Settings → Account and synchronization**; it does not download remote data or merge remote routine edits into SQLite.
+
+Configure the issuer and API base URL in your local Gradle user properties (do not commit environment-specific URLs):
+
+```properties
+SUPERHEVY_OIDC_ISSUER=https://YOUR_AUTH_HOST/realms/superhevy
+SUPERHEVY_SYNC_API_BASE_URL=https://YOUR_API_HOST
+```
+
+The Keycloak Android client must use client ID `superhevy-android`, public-client Authorization Code flow, PKCE S256, redirect URI `com.superhevy.app:/oauth2redirect`, and the optional scope `superhevy-api`. The app stores the AppAuth state in encrypted Android preferences backed by Android Keystore. Use HTTPS endpoints; cleartext traffic is disabled. The sample `example.com` URLs are placeholders and must be replaced before building a usable release.
