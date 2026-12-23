@@ -25,12 +25,18 @@ import android.view.animation.DecelerateInterpolator;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.net.Uri;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.Switch;
 import android.widget.TextView;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import android.widget.Toast;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
@@ -56,6 +62,8 @@ public class MainActivity extends Activity {
     private String currentExerciseForRows=""; private long setWorkoutForRows=-1;
     private int monthOffset=0;
     private SharedPreferences prefs;
+    private static final int REQUEST_EXPORT_WORKOUTS=4101, REQUEST_IMPORT_WORKOUT=4102;
+    private String pendingWorkoutExportJson;
     private final ArrayList<String> freeExercises=new ArrayList<>();
     private final Runnable timerTicker=new Runnable(){@Override public void run(){updateRestTimer();}};
 
@@ -65,6 +73,22 @@ public class MainActivity extends Activity {
         super.onCreate(b);db=new Db(this);prefs=getSharedPreferences("entrenalibre_settings",MODE_PRIVATE);applyTheme();showHome();
     }
     @Override protected void onDestroy(){timerHandler.removeCallbacks(timerTicker);super.onDestroy();}
+
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==REQUEST_EXPORT_WORKOUTS && resultCode!=RESULT_OK){pendingWorkoutExportJson=null;return;}
+        if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
+        Uri uri=data.getData();
+        if(requestCode==REQUEST_EXPORT_WORKOUTS){
+            try(OutputStream out=getContentResolver().openOutputStream(uri)){
+                if(out==null)throw new IllegalStateException("No se pudo abrir el archivo de destino.");
+                if(pendingWorkoutExportJson==null)throw new IllegalStateException("No hay datos pendientes de exportar.");
+                out.write(pendingWorkoutExportJson.getBytes(StandardCharsets.UTF_8));out.flush();
+                Toast.makeText(this,"Archivo JSON guardado correctamente.",Toast.LENGTH_LONG).show();
+            }catch(Exception e){Toast.makeText(this,"No se pudo guardar el archivo: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+            finally{pendingWorkoutExportJson=null;}
+        }else if(requestCode==REQUEST_IMPORT_WORKOUT){importWorkoutDocument(uri);}
+    }
 
     private boolean dark(){return prefs.getBoolean("dark_mode",true);}
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
@@ -236,24 +260,61 @@ public class MainActivity extends Activity {
     }
 
     private void showSettings(){
-        base("Configuración",-1);LinearLayout appearance=vertical();appearance.addView(label("APARIENCIA"));LinearLayout row=horizontal();LinearLayout tx=vertical();tx.addView(text("Modo oscuro",15,true));tx.addView(mutedText("Interfaz azul y negro inspirada en apps de entrenamiento.",11));row.addView(tx,new LinearLayout.LayoutParams(0,-2,1));Switch darkSwitch=new Switch(this);darkSwitch.setButtonTintList(ColorStateList.valueOf(blue));darkSwitch.setTextColor(ink);darkSwitch.setChecked(dark());darkSwitch.setOnCheckedChangeListener((b,on)->{prefs.edit().putBoolean("dark_mode",on).apply();recreate();});row.addView(darkSwitch);appearance.addView(row);addCard(appearance);
+        base("Configuración",-1);
+        LinearLayout appearance=vertical();appearance.addView(label("APARIENCIA"));LinearLayout row=horizontal();LinearLayout tx=vertical();tx.addView(text("Modo oscuro",15,true));tx.addView(mutedText("Interfaz azul y negro inspirada en apps de entrenamiento.",11));row.addView(tx,new LinearLayout.LayoutParams(0,-2,1));Switch darkSwitch=new Switch(this);darkSwitch.setButtonTintList(ColorStateList.valueOf(blue));darkSwitch.setTextColor(ink);darkSwitch.setChecked(dark());darkSwitch.setOnCheckedChangeListener((b,on)->{prefs.edit().putBoolean("dark_mode",on).apply();recreate();});row.addView(darkSwitch);appearance.addView(row);addCard(appearance);
         LinearLayout rest=vertical();rest.addView(label("ENTRENAMIENTO"));rest.addView(text("Temporizador de descanso",16,true));rest.addView(mutedText("Duración automática después de registrar cada serie.",12));space(rest,8);rest.addView(smallButton("Duración actual · "+prefs.getInt("rest_seconds",90)+" segundos  →",this::chooseRestDuration,true));addCard(rest);
-        LinearLayout cloud=vertical();cloud.addView(label("CUENTA Y SINCRONIZACIÓN"));
-        cloud.addView(text("SuperHevy Sync",16,true));
-        cloud.addView(mutedText(ConnectorSync.isSignedIn(this)?"Cuenta conectada. Los entrenamientos siguen guardándose en el dispositivo.":"Conecta una cuenta para crear una copia remota. El modo offline no requiere iniciar sesión.",12));
-        space(cloud,8);
-        cloud.addView(smallButton(ConnectorSync.isSignedIn(this)?"Sincronizar ahora":"Conectar cuenta",()->{
-            if(ConnectorSync.isSignedIn(this)){
-                ConnectorSync.upload(this,db,(ok,msg)->runOnUiThread(()->Toast.makeText(this,msg,Toast.LENGTH_LONG).show()));
-                Toast.makeText(this,"Iniciando sincronización…",Toast.LENGTH_SHORT).show();
-            }else startActivity(new Intent(this,AuthActivity.class));
-        },true));
-        if(ConnectorSync.isSignedIn(this)){space(cloud,6);cloud.addView(smallButton("Desconectar cuenta",()->{ConnectorSync.signOut(this);showSettings();},false));}
-        addCard(cloud);
-        LinearLayout data=vertical();data.addView(label("DATOS Y CONECTORES"));data.addView(text("Tus datos son tuyos",16,true));data.addView(mutedText("SQLite es la base local. La sincronización manual envía una copia al servidor autenticado; no descarga ni sobrescribe datos del dispositivo.",12));space(data,10);data.addView(smallButton("Exportar datos estructurados (JSON)",this::shareConnectorSnapshot,false));addCard(data);
-        LinearLayout privacy=vertical();privacy.addView(label("PRIVACIDAD"));privacy.addView(text("Sin cuentas de IA ni API keys",15,true));privacy.addView(mutedText("No hay llamadas a OpenAI o Anthropic dentro de la aplicación. La app no envía datos a proveedores de IA. El acceso de asistentes se gestiona por separado mediante el servidor MCP.",12));addCard(privacy);
+        LinearLayout data=vertical();data.addView(label("DATOS DE ENTRENAMIENTO"));data.addView(text("Tus datos son tuyos",16,true));data.addView(mutedText("Exporta una o varias sesiones a JSON para compartirlas con una IA. También puedes importar una sesión generada en formato JSON. Todo se procesa localmente; no se envían datos a ningún servidor.",12));space(data,10);
+        data.addView(smallButton("Exportar entrenamientos (JSON)",this::showWorkoutExport,true));space(data,6);
+        data.addView(smallButton("Importar entrenamiento (JSON)",this::selectWorkoutImport,false));addCard(data);
+        LinearLayout privacy=vertical();privacy.addView(label("PRIVACIDAD"));privacy.addView(text("Sin cuentas ni conexión con servicios externos",15,true));privacy.addView(mutedText("SuperHevy no envía tu historial a proveedores de IA. Tú decides qué archivo compartes y con qué servicio.",12));addCard(privacy);
     }
 
-    private void shareConnectorSnapshot(){try{String json=ConnectorData.exportSnapshot(db).toString(2);Intent intent=new Intent(Intent.ACTION_SEND);intent.setType("application/json");intent.putExtra(Intent.EXTRA_SUBJECT,"Copia de datos EntrenaLibre");intent.putExtra(Intent.EXTRA_TEXT,json);startActivity(Intent.createChooser(intent,"Exportar datos EntrenaLibre"));}catch(Exception e){Toast.makeText(this,"No se pudo exportar: "+e.getMessage(),Toast.LENGTH_LONG).show();}}
+    private void showWorkoutExport(){
+        ArrayList<WorkoutJson.WorkoutSummary> workouts=WorkoutJson.listWorkouts(db);
+        if(workouts.isEmpty()){new AlertDialog.Builder(this).setTitle("Sin entrenamientos").setMessage("Todavía no hay sesiones con series para exportar.").setPositiveButton("Aceptar",null).show();return;}
+        String[] labels=new String[workouts.size()];boolean[] checked=new boolean[workouts.size()];
+        for(int i=0;i<workouts.size();i++)labels[i]=workouts.get(i).label;
+        new AlertDialog.Builder(this).setTitle("Selecciona sesiones").setMultiChoiceItems(labels,checked,(dialog,which,isChecked)->checked[which]=isChecked)
+            .setNegativeButton("Cancelar",null).setPositiveButton("Continuar",(dialog,which)->{
+                ArrayList<Long> ids=new ArrayList<>();for(int i=0;i<checked.length;i++)if(checked[i])ids.add(workouts.get(i).id);
+                if(ids.isEmpty()){Toast.makeText(this,"Selecciona al menos un entrenamiento.",Toast.LENGTH_SHORT).show();return;}
+                try{
+                    pendingWorkoutExportJson=WorkoutJson.exportSelected(db,ids).toString(2);
+                    String date=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Calendar.getInstance().getTime());
+                    Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("application/json");intent.putExtra(Intent.EXTRA_TITLE,"superhevy-entrenamientos-"+date+".json");
+                    startActivityForResult(intent,REQUEST_EXPORT_WORKOUTS);
+                }catch(Exception e){pendingWorkoutExportJson=null;Toast.makeText(this,"No se pudo preparar la exportación: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+            }).show();
+    }
+
+    private void selectWorkoutImport(){
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("application/json");
+        try{startActivityForResult(intent,REQUEST_IMPORT_WORKOUT);}
+        catch(Exception e){Toast.makeText(this,"No se pudo abrir el selector de archivos.",Toast.LENGTH_LONG).show();}
+    }
+
+    private String readWorkoutJson(Uri uri)throws Exception{
+        try(InputStream in=getContentResolver().openInputStream(uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            if(in==null)throw new IllegalStateException("No se pudo abrir el archivo.");
+            byte[] buffer=new byte[4096];int read,total=0;
+            while((read=in.read(buffer))!=-1){total+=read;if(total>1024*1024)throw new IllegalArgumentException("El JSON supera el límite de 1 MB.");out.write(buffer,0,read);}
+            return new String(out.toByteArray(),StandardCharsets.UTF_8);
+        }
+    }
+
+    private void importWorkoutDocument(Uri uri){
+        try{
+            JSONObject workout=WorkoutJson.parseSingle(readWorkoutJson(uri));
+            String preview=WorkoutJson.describe(workout);
+            new AlertDialog.Builder(this).setTitle("Importar entrenamiento")
+                .setMessage(preview+"\n\nSe añadirá como una nueva sesión. No se modificarán tus entrenamientos actuales.")
+                .setNegativeButton("Cancelar",null).setPositiveButton("Importar",(dialog,which)->{
+                    try{WorkoutJson.importSingle(db,workout);Toast.makeText(this,"Entrenamiento importado correctamente.",Toast.LENGTH_LONG).show();showHistory();}
+                    catch(Exception e){Toast.makeText(this,"No se pudo importar: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+                }).show();
+        }catch(Exception e){Toast.makeText(this,"JSON no válido: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+    }
+
     private void chooseRestDuration(){String[] labels={"30 segundos","45 segundos","60 segundos","90 segundos","120 segundos","150 segundos","180 segundos"};int[] values={30,45,60,90,120,150,180};dialogBuilder().setTitle("Duración del descanso").setItems(labels,(d,w)->{prefs.edit().putInt("rest_seconds",values[w]).apply();showSettings();}).show();}
 }
