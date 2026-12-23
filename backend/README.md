@@ -42,7 +42,7 @@ The Android app must authenticate the user against the same identity provider, t
 - Routine creation/update changes the remote snapshot only. It does not update the phone's SQLite database until Android download/merge sync is implemented.
 - OAuth is delegated to an external OIDC provider. This repo does not provision users, register ChatGPT/Claude clients, implement a full OAuth authorization server, or issue tokens.
 - The Spring AI MCP HTTP transport is protected by Spring Security JWT resource-server validation. Configure the issuer and TLS before exposing it.
-- Schema validation currently enforces the schema identifier and required top-level arrays. The JSON Schema file remains the authoritative detailed contract; stricter server-side validation is a follow-up.
-- This service is an initial implementation, not yet production-certified. Add migrations (Flyway), rate limits, audit logging, backup/restore, idempotent sync, optimistic conflict resolution, and integration tests before real user data is entrusted to it.
+- Server-side validation enforces the v1 structure, allowed fields, value ranges and collection-size limits before persistence.
+- PostgreSQL schema changes are managed by Flyway; Hibernate runs in validation mode. Unit tests cover valid and malformed snapshots. Rate limits, audit logging, backup/restore, idempotent sync, optimistic conflict resolution and database-backed integration tests remain required before production.
 
 Spring AI MCP Streamable HTTP setup follows the official Spring AI server documentation: https://docs.spring.io/spring-ai/reference/mcp/server/streamable-http.html
