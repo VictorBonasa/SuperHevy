@@ -57,12 +57,15 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["exercise", "set_number", "reps", "weight_kg"],
+              "required": ["exercise", "set_number", "reps", "weight_kg", "is_warmup", "completed"],
               "properties": {
                 "exercise": { "type": "string" },
                 "set_number": { "type": "integer", "minimum": 1 },
                 "reps": { "type": "integer", "minimum": 0 },
-                "weight_kg": { "type": "number", "minimum": 0 }
+                "weight_kg": { "type": "number", "minimum": 0 },
+                "is_warmup": { "type": "boolean" },
+                "completed": { "type": "boolean" },
+                "rpe": { "type": ["number", "null"], "minimum": 0, "maximum": 10 }
               },
               "additionalProperties": false
             }
