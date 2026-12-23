@@ -7,8 +7,8 @@ import com.superhevy.connector.service.TrainingDataService;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import org.springframework.ai.mcp.annotation.McpTool;
-import org.springframework.ai.mcp.annotation.McpToolParam;
+import org.springaicommunity.mcp.annotation.McpTool;
+import org.springaicommunity.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Service;
 
 @Service
