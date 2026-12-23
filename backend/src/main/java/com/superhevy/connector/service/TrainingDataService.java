@@ -116,14 +116,7 @@ public class TrainingDataService {
         }
     }
 
-    private void validateSnapshot(JsonNode root) {
-        if (root == null || !SCHEMA.equals(root.path("schema").asText()))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported snapshot schema");
-        for (String field : new String[]{"exercises", "routines", "workouts", "personal_records"}) {
-            if (!root.path(field).isArray())
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, field + " must be an array");
-        }
-    }
+    private void validateSnapshot(JsonNode root) { SnapshotValidator.validate(root); }
 
     private JsonNode parse(String json) {
         try { return mapper.readTree(json); }
