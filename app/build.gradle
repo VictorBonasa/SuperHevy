@@ -1,5 +1,8 @@
 plugins { id 'com.android.application' }
 
+def oidcIssuer = project.findProperty('SUPERHEVY_OIDC_ISSUER') ?: 'https://auth.example.com/realms/superhevy'
+def syncApiBaseUrl = project.findProperty('SUPERHEVY_SYNC_API_BASE_URL') ?: 'https://api.example.com'
+
 android {
     namespace 'com.entrenalibre.app'
     compileSdk 35
@@ -9,8 +12,8 @@ android {
         targetSdk 35
         versionCode 7
         versionName '2.4.0'
-        buildConfigField 'String', 'OIDC_ISSUER', '"https://auth.example.com/realms/superhevy"'
-        buildConfigField 'String', 'SYNC_API_BASE_URL', '"https://api.example.com"'
+        buildConfigField 'String', 'OIDC_ISSUER', '"' + oidcIssuer + '"'
+        buildConfigField 'String', 'SYNC_API_BASE_URL', '"' + syncApiBaseUrl + '"'
     }
     buildFeatures { buildConfig true }
 }
