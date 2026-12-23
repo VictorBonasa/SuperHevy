@@ -1,0 +1,29 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: superhevy
+      POSTGRES_USER: superhevy
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+    volumes:
+      - superhevy-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U superhevy -d superhevy"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  connector:
+    build: .
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/superhevy
+      DATABASE_USER: superhevy
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+      OAUTH_ISSUER_URI: ${OAUTH_ISSUER_URI:?Set OAUTH_ISSUER_URI to your OAuth 2.1 issuer}
+      PORT: 8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  superhevy-db:
