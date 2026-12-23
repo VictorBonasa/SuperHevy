@@ -1,6 +1,7 @@
 package com.entrenalibre.app;
 
 import android.app.Activity;
+import android.app.PendingIntent;
 import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Toast;
@@ -20,7 +21,7 @@ public class AuthActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         service = new AuthorizationService(this);
-        if (getIntent() != null && getIntent().getData() != null) handleRedirect(getIntent());
+        if (getIntent() != null && (AuthorizationResponse.fromIntent(getIntent()) != null || AuthorizationException.fromIntent(getIntent()) != null)) handleRedirect(getIntent());
         else discoverAndAuthorize();
     }
 
@@ -44,7 +45,7 @@ public class AuthActivity extends Activity {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (intent != null && intent.getData() != null) handleRedirect(intent);
+        if (intent != null && (AuthorizationResponse.fromIntent(intent) != null || AuthorizationException.fromIntent(intent) != null)) handleRedirect(intent);
     }
 
     private void handleRedirect(Intent intent) {
