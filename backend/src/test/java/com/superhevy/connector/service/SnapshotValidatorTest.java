@@ -40,13 +40,12 @@ class SnapshotValidatorTest {
     }
 
     @Test void rejectsInvalidSetFlagsAndRpe() throws Exception {
-        var node = mapper.readTree(valid());
-        node.at("/workouts/0/sets/0").put("completed", "yes");
-        assertThrows(ResponseStatusException.class, () -> SnapshotValidator.validate(node));
+        var invalidFlag = mapper.readTree(valid());
+        invalidFlag.at("/workouts/0/sets/0").put("completed", "yes");
+        assertThrows(ResponseStatusException.class, () -> SnapshotValidator.validate(invalidFlag));
 
-        node = mapper.readTree(valid());
-        node.at("/workouts/0/sets/0").put("rpe", 11);
-        var invalidRpe = node;
+        var invalidRpe = mapper.readTree(valid());
+        invalidRpe.at("/workouts/0/sets/0").put("rpe", 11);
         assertThrows(ResponseStatusException.class, () -> SnapshotValidator.validate(invalidRpe));
     }
 
