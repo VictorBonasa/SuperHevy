@@ -125,7 +125,7 @@ public final class WorkoutJson {
         return "Nombre: "+workout.optString("name")+"\nFecha: "+date+"\nEjercicios: "+(exercises==null?0:exercises.length())+"\nSeries: "+sets;
     }
 
-    public static void importSingle(Db db,JSONObject workout){
+    public static void importSingle(Db db,JSONObject workout)throws Exception{
         SQLiteDatabase sql=db.getWritableDatabase();sql.beginTransaction();
         try{
             ContentValues header=new ContentValues();header.put("routine_name",workout.optString("name","Entrenamiento importado"));
