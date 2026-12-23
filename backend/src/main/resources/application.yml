@@ -11,7 +11,7 @@ spring:
     password: ${DATABASE_PASSWORD:change-me}
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     open-in-view: false
   security:
     oauth2:
