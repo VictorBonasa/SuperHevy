@@ -1,0 +1,45 @@
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: superhevy-connector
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/superhevy}
+    username: ${DATABASE_USER:superhevy}
+    password: ${DATABASE_PASSWORD:change-me}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OAUTH_ISSUER_URI:http://localhost:9000}
+  ai:
+    mcp:
+      server:
+        name: superhevy
+        version: 0.1.0
+        protocol: STREAMABLE
+        type: SYNC
+        instructions: "SuperHevy training data tools. All data is scoped to the authenticated user. Exclude warm-up and incomplete sets from effective volume and personal records."
+        streamable-http:
+          mcp-endpoint: /mcp
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  level:
+    org.springframework.security: INFO
+    com.superhevy.connector: INFO
